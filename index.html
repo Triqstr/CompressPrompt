@@ -206,3 +206,402 @@
       font-size: 0.78rem;
       color: var(--text-muted);
       margin-top: 2px;
+    }
+
+    .editor-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+      margin-bottom: 18px;
+    }
+
+    @media (max-width: 820px) {
+      .editor-grid { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .panel-header {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--surface-alt);
+    }
+
+    .panel-title {
+      font-size: 0.875rem;
+      font-weight: 600;
+    }
+
+    .panel-meta {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 280px;
+      border: none;
+      outline: none;
+      resize: vertical;
+      padding: 16px;
+      font-family: var(--font-mono);
+      font-size: 0.9rem;
+      line-height: 1.6;
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    textarea[readonly] {
+      background: var(--surface);
+    }
+
+    .panel-footer {
+      padding: 10px 16px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .rules-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .rules-box h2 {
+      font-size: 0.9rem;
+      font-weight: 600;
+      margin-bottom: 10px;
+    }
+
+    .rules-list {
+      list-style: none;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .rule-pill {
+      font-size: 0.78rem;
+      background: var(--accent-soft);
+      color: var(--accent);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-weight: 500;
+    }
+
+    .empty-note {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <h1>Prompt Compressor</h1>
+        <p>Trim fluff, tighten phrasing, and preserve code blocks and quoted text.</p>
+      </div>
+      <div class="header-actions">
+        <button id="themeToggle" type="button" title="Toggle dark/light mode">Dark Mode</button>
+      </div>
+    </header>
+
+    <div class="controls-bar">
+      <div class="level-group" role="tablist" aria-label="Compression level">
+        <button class="level-btn" data-level="light" type="button">Light</button>
+        <button class="level-btn active" data-level="standard" type="button">Standard</button>
+        <button class="level-btn" data-level="aggressive" type="button">Aggressive</button>
+      </div>
+
+      <div class="samples">
+        <span>Load sample:</span>
+        <button class="sample-btn" data-sample="email" type="button">Polite Email</button>
+        <button class="sample-btn" data-sample="code" type="button">Code Review</button>
+        <button class="sample-btn" data-sample="summary" type="button">Long Brief</button>
+      </div>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">Words</div>
+        <div class="stat-value" id="statWords">0 &rarr; 0</div>
+        <div class="stat-sub" id="statWordsSub">0 removed</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Est. Tokens</div>
+        <div class="stat-value" id="statTokens">0 &rarr; 0</div>
+        <div class="stat-sub">~4 chars / token</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Characters</div>
+        <div class="stat-value" id="statChars">0 &rarr; 0</div>
+        <div class="stat-sub" id="statCharsSub">0 removed</div>
+      </div>
+      <div class="stat-card saved">
+        <div class="stat-label">Total Saved</div>
+        <div class="stat-value" id="statSaved">0%</div>
+        <div class="stat-sub" id="statLevelSub">Standard mode</div>
+      </div>
+    </div>
+
+    <div class="editor-grid">
+      <section class="panel">
+        <div class="panel-header">
+          <span class="panel-title">Original Prompt</span>
+          <span class="panel-meta" id="inputMeta">0 words</span>
+        </div>
+        <textarea id="inputPrompt" placeholder="Paste your draft prompt here..."></textarea>
+        <div class="panel-footer">
+          <span class="empty-note">Fenced code blocks and quoted text stay untouched.</span>
+          <button id="clearBtn" type="button">Clear</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <span class="panel-title">Compressed Prompt</span>
+          <span class="panel-meta" id="outputMeta">0 words</span>
+        </div>
+        <textarea id="outputPrompt" readonly placeholder="Compressed output will appear here..."></textarea>
+        <div class="panel-footer">
+          <span class="empty-note" id="copyStatus">Ready to copy</span>
+          <button id="copyBtn" class="primary" type="button">Copy Compressed</button>
+        </div>
+      </section>
+    </div>
+
+    <section class="rules-box">
+      <h2>Rules Applied</h2>
+      <ul class="rules-list" id="rulesList"></ul>
+    </section>
+  </div>
+
+  <script>
+    const samples = {
+      email: "Hi there! I was wondering if you could please help me write a really good email to my boss. I need to ask for Friday off because I have a dentist appointment. Please make sure it sounds polite and professional, and don't make it too long—maybe just one short paragraph. Thanks so much!",
+      code: "Hello, I would really appreciate it if you could please review the following JavaScript function for me. In order to make sure it is fast and clean, please point out any bugs or performance issues. Keep the exact variable name \"totalBalance\" intact.\n\n```js\nfunction calc(items) {\n  let totalBalance = 0;\n  for (let i = 0; i < items.length; i++) {\n    totalBalance += items[i].price;\n  }\n  return totalBalance;\n}\n```\n\nThank you in advance for your help!",
+      summary: "I would like you to summarize the attached project notes into a clear, concise overview for our team. Specifically, I want you to focus on the most important deadlines, the key risks that we need to watch out for, and the next action items. Please format the output as bullet points, and try to avoid any unnecessary fluff or repetition."
+    };
+
+    const inputEl = document.getElementById("inputPrompt");
+    const outputEl = document.getElementById("outputPrompt");
+    const rulesListEl = document.getElementById("rulesList");
+    const copyBtn = document.getElementById("copyBtn");
+    const copyStatus = document.getElementById("copyStatus");
+    const clearBtn = document.getElementById("clearBtn");
+    const themeToggle = document.getElementById("themeToggle");
+
+    let currentLevel = "standard";
+
+    function countWords(text) {
+      const trimmed = text.trim();
+      if (!trimmed) return 0;
+      return trimmed.split(/\s+/).length;
+    }
+
+    function estimateTokens(text) {
+      if (!text.trim()) return 0;
+      return Math.ceil(text.trim().length / 4);
+    }
+
+    function protectSegments(text) {
+      const placeholders = [];
+      const protectedText = text.replace(/```[\s\S]*?```|`[^`]+`|"[^"\n]*"/g, (match) => {
+        const key = `__PROTECTED_${placeholders.length}__`;
+        placeholders.push(match);
+        return key;
+      });
+      return { protectedText, placeholders };
+    }
+
+    function restoreSegments(text, placeholders) {
+      return text.replace(/__PROTECTED_(\d+)__/g, (_, i) => placeholders[Number(i)]);
+    }
+
+    function compressPrompt(raw, level) {
+      if (!raw.trim()) return { text: "", rules: [] };
+
+      const rules = new Set();
+      let { protectedText: text, placeholders } = protectSegments(raw);
+
+      if (placeholders.length > 0) {
+        rules.add(`Preserved ${placeholders.length} code/quoted block(s)`);
+      }
+
+      const apply = (regex, replacement, label) => {
+        const next = text.replace(regex, replacement);
+        if (next !== text) {
+          text = next;
+          rules.add(label);
+        }
+      };
+
+      // Light: greetings, closings, politeness
+      apply(/^\s*(hi there|hello there|hello|hi|hey there|hey)[!,.\s]*/gim, "", "Removed greetings");
+      apply(/\b(thanks so much|thank you so much|thank you in advance|thanks in advance|thank you|thanks)[!.\s]*$/gim, "", "Removed closings");
+      apply(/\b(could you please|would you please|can you please|please)\b\s*/gi, "", "Removed 'please'");
+      apply(/\b(i was wondering if you could|i would really appreciate it if you could|i would like you to|i want you to|i need you to|help me)\b\s*/gi, "", "Tightened request openers");
+      apply(/\s{2,}/g, " ", "Collapsed extra spaces");
+
+      // Standard: filler modifiers & wordy clauses
+      if (level === "standard" || level === "aggressive") {
+        apply(/\b(for me|to me)\b(?=[.,!?;:\s]|$)/gi, "", "Cut conversational 'for me'");
+        apply(/\b(in order to)\b/gi, "to", "Replaced 'in order to' → 'to'");
+        apply(/\b(make sure (?:that )?it is|make sure (?:that )?it sounds|make sure (?:that )?)\b/gi, "ensure ", "Tightened 'make sure'");
+        apply(/\b(really good|very good|super helpful|really great|try to avoid|any unnecessary)\b/gi, (m) => {
+          const lower = m.toLowerCase();
+          if (lower.includes("avoid")) return "avoid";
+          if (lower.includes("unnecessary")) return "";
+          return "strong";
+        }, "Trimmed filler modifiers");
+        apply(/\b(don't make it too long[—–\-,:\s]*maybe just)\b/gi, "limit to", "Merged length constraint");
+        apply(/\b(that we need to watch out for)\b/gi, "to watch", "Shortened relative clause");
+        apply(/\b(the most important)\b/gi, "key", "Condensed 'the most important'");
+        apply(/\b(specifically,\s*)/gi, "", "Cut 'specifically'");
+        apply(/\b(as soon as possible)\b/gi, "ASAP", "Abbreviated 'ASAP'");
+        apply(/\b(for example)\b/gi, "e.g.", "Abbreviated 'e.g.'");
+      }
+
+      // Aggressive: dense shorthand & stripping articles in prose
+      if (level === "aggressive") {
+        apply(/\b(with)\b/gi, "w/", "Shorthand 'w/'");
+        apply(/\b(without)\b/gi, "w/o", "Shorthand 'w/o'");
+        apply(/\b(because)\b/gi, "bc", "Shorthand 'bc'");
+        apply(/\b(and)\b/gi, "&", "Shorthand '&'");
+        apply(/\b(approximately|about|around)\b/gi, "~", "Shorthand '~'");
+        apply(/\b(bullet points)\b/gi, "bullets", "Condensed 'bullet points'");
+        apply(/\b(the|a|an)\s+/gi, "", "Dropped articles (a/an/the)");
+      }
+
+      // Clean up punctuation and line spacing
+      text = text
+        .replace(/[ \t]+([.,!?;:])/g, "$1")
+        .replace(/([.,!?;:])\s*\1+/g, "$1")
+        .replace(/[ \t]{2,}/g, " ")
+        .replace(/\n{3,}/g, "\n\n")
+        .split("\n")
+        .map((line) => line.trim())
+        .join("\n")
+        .trim();
+
+      // Capitalize first letter of output if it's a normal word
+      if (text.length > 0 && /^[a-z]/.test(text) && !text.startsWith("__PROTECTED_")) {
+        text = text.charAt(0).toUpperCase() + text.slice(1);
+      }
+
+      text = restoreSegments(text, placeholders);
+      return { text, rules: Array.from(rules) };
+    }
+
+    function update() {
+      const raw = inputEl.value;
+      const { text: compressed, rules } = compressPrompt(raw, currentLevel);
+      outputEl.value = compressed;
+
+      const inWords = countWords(raw);
+      const outWords = countWords(compressed);
+      const inTokens = estimateTokens(raw);
+      const outTokens = estimateTokens(compressed);
+      const inChars = raw.length;
+      const outChars = compressed.length;
+      const pct = inChars > 0 ? Math.max(0, Math.round(((inChars - outChars) / inChars) * 100)) : 0;
+
+      document.getElementById("inputMeta").textContent = `${inWords} words`;
+      document.getElementById("outputMeta").textContent = `${outWords} words`;
+      document.getElementById("statWords").innerHTML = `${inWords} &rarr; ${outWords}`;
+      document.getElementById("statWordsSub").textContent = `${Math.max(0, inWords - outWords)} removed`;
+      document.getElementById("statTokens").innerHTML = `${inTokens} &rarr; ${outTokens}`;
+      document.getElementById("statChars").innerHTML = `${inChars} &rarr; ${outChars}`;
+      document.getElementById("statCharsSub").textContent = `${Math.max(0, inChars - outChars)} removed`;
+      document.getElementById("statSaved").textContent = `${pct}%`;
+      document.getElementById("statLevelSub").textContent = `${currentLevel.charAt(0).toUpperCase() + currentLevel.slice(1)} mode`;
+
+      rulesListEl.innerHTML = "";
+      if (rules.length === 0) {
+        const li = document.createElement("li");
+        li.className = "empty-note";
+        li.textContent = raw.trim() ? "No fluff detected for this mode." : "Paste a prompt to see applied rules.";
+        rulesListEl.appendChild(li);
+      } else {
+        rules.forEach((rule) => {
+          const li = document.createElement("li");
+          li.className = "rule-pill";
+          li.textContent = rule;
+          rulesListEl.appendChild(li);
+        });
+      }
+    }
+
+    document.querySelectorAll(".level-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".level-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentLevel = btn.dataset.level;
+        update();
+      });
+    });
+
+    document.querySelectorAll(".sample-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        inputEl.value = samples[btn.dataset.sample] || "";
+        update();
+      });
+    });
+
+    inputEl.addEventListener("input", update);
+
+    clearBtn.addEventListener("click", () => {
+      inputEl.value = "";
+      update();
+      inputEl.focus();
+    });
+
+    copyBtn.addEventListener("click", async () => {
+      if (!outputEl.value) return;
+      try {
+        await navigator.clipboard.writeText(outputEl.value);
+        copyStatus.textContent = "Copied to clipboard!";
+      } catch {
+        outputEl.select();
+        document.execCommand("copy");
+        copyStatus.textContent = "Copied!";
+      }
+      setTimeout(() => { copyStatus.textContent = "Ready to copy"; }, 1800);
+    });
+
+    themeToggle.addEventListener("click", () => {
+      const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+      if (isDark) {
+        document.documentElement.removeAttribute("data-theme");
+        themeToggle.textContent = "Dark Mode";
+      } else {
+        document.documentElement.setAttribute("data-theme", "dark");
+        themeToggle.textContent = "Light Mode";
+      }
+    });
+
+    // Load default sample on start
+    inputEl.value = samples.email;
+    update();
+  </script>
+</body>
+</html>
