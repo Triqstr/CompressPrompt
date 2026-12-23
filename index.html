@@ -94,6 +94,21 @@
       transition: all 0.15s ease;
     }
 
+    .donate {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--accent);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.875rem;
+      font-weight: 500;
+      text-decoration: none;
+    }
+
+    .donate:hover {
+      background: var(--surface-alt);
+    }
+
     button:hover {
       background: var(--surface-alt);
     }
@@ -321,6 +336,7 @@
         <p>Trim fluff, tighten phrasing, and preserve code blocks and quoted text.</p>
       </div>
       <div class="header-actions">
+        <a class="donate" href="https://ko-fi.com/futureflow" target="_blank" rel="noopener" title="Support Prompt Compressor on Ko-fi">♥ Donate</a>
         <button id="themeToggle" type="button" title="Toggle dark/light mode">Dark Mode</button>
       </div>
     </header>

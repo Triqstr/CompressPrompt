@@ -41,6 +41,10 @@ The app does not save your prompts. Closing or reloading the page clears them, s
 
 Please report bugs on the [Issues page](https://github.com/Triqstr/CompressPrompt/issues). Include the original prompt, the level you chose, and the result, but leave out anything private.
 
+## Support Prompt Compressor
+
+Prompt Compressor is free. If it is useful to you, you can support it on [Ko-fi](https://ko-fi.com/futureflow). There is also a **♥ Donate** link at the top of the page.
+
 ## How this was made
 
 I am not a programmer by background. The code was written with the help of an AI assistant (Claude, by Anthropic), and I direct the design. So far, most of the testing has been done by the AI assistant. I have tried the app myself with one sample prompt, at the Standard and Aggressive levels. Bug reports and code reviews are welcome.
