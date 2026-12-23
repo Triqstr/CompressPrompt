@@ -423,18 +423,30 @@
       return Math.ceil(text.trim().length / 4);
     }
 
+    // Protected text is swapped for a private-use marker so no rule can touch it.
     function protectSegments(text) {
       const placeholders = [];
-      const protectedText = text.replace(/```[\s\S]*?```|`[^`]+`|"[^"\n]*"/g, (match) => {
-        const key = `__PROTECTED_${placeholders.length}__`;
-        placeholders.push(match);
-        return key;
-      });
+      const protectedText = text.replace(
+        /```[\s\S]*?(?:```|$)|`[^`\n]+`|"(?:[^"\n]|\n(?!\s*\n))*"|“[^”]*”|[\uE000\uE001]/g,
+        (match) => {
+          placeholders.push(match);
+          return `\uE000${placeholders.length - 1}\uE001`;
+        }
+      );
       return { protectedText, placeholders };
     }
 
     function restoreSegments(text, placeholders) {
-      return text.replace(/__PROTECTED_(\d+)__/g, (_, i) => placeholders[Number(i)]);
+      return text.replace(/\uE000(\d+)\uE001/g, (_, i) => placeholders[Number(i)]);
+    }
+
+    function capitalize(text) {
+      return text.charAt(0).toUpperCase() + text.slice(1);
+    }
+
+    // Use a capital in the replacement if the original phrase had one.
+    function matchCase(replacement) {
+      return (match) => (/^[A-Z]/.test(match) ? capitalize(replacement) : replacement);
     }
 
     function compressPrompt(raw, level) {
@@ -455,58 +467,67 @@
         }
       };
 
+      // Remove a phrase only where a sentence or clause starts, so the same
+      // words in the middle of a sentence keep their meaning.
+      const applyAtStart = (phrase, label) => {
+        const regex = new RegExp(
+          `(^[ \\t]*(?:(?:[-*•]|\\d+[.)])[ \\t]+)?|[.!?][ \\t]+|[,;:—–][ \\t]*)(?:${phrase})[ \\t]+(?=[\\w\\uE000])(.)`,
+          "gim"
+        );
+        apply(regex, (_, before, next) => before + (/[,;:—–][ \t]*$/.test(before) ? next : next.toUpperCase()), label);
+      };
+
       // Light: greetings, closings, politeness
-      apply(/^\s*(hi there|hello there|hello|hi|hey there|hey)[!,.\s]*/gim, "", "Removed greetings");
-      apply(/\b(thanks so much|thank you so much|thank you in advance|thanks in advance|thank you|thanks)[!.\s]*$/gim, "", "Removed closings");
-      apply(/\b(could you please|would you please|can you please|please)\b\s*/gi, "", "Removed 'please'");
-      apply(/\b(i was wondering if you could|i would really appreciate it if you could|i would like you to|i want you to|i need you to|help me)\b\s*/gi, "", "Tightened request openers");
-      apply(/\s{2,}/g, " ", "Collapsed extra spaces");
+      apply(/^\s*(?:hi|hello|hey)(?: there)?(?:[ \t]*[!,.]+\s*(?!world\b)|[ \t]*\n\s*|[ \t]+(?=(?:i|could|can|would|will|please)\b))(\S)/i, (_, next) => next.toUpperCase(), "Removed greetings");
+      apply(/([.!?]\s+|\n[ \t]*\n\s*)(?:thank you|thanks)(?: (?:so much|very much|again|in advance))*(?: for (?:your|the|any|all your) (?:help|time|assistance|support))?\s*[!.]*\s*$/i, "$1", "Removed closings");
+      applyAtStart("i was wondering if you could|i would really appreciate it if you could|i would like you to|i want you to|i need you to", "Tightened request openers");
+      applyAtStart("(?:could|would|can) you please|please,?", "Removed 'please'");
+      apply(/\b(and|but|then) please[ \t]+(?=[\w\uE000])/gi, "$1 ", "Removed 'please'");
+      applyAtStart("help me(?! (?:with|out|and|or|if|in|on|to|by)\\b)", "Tightened request openers");
+      apply(/(\S)[ \t]{2,}(?=\S)/g, "$1 ", "Collapsed extra spaces");
 
       // Standard: filler modifiers & wordy clauses
       if (level === "standard" || level === "aggressive") {
-        apply(/\b(for me|to me)\b(?=[.,!?;:\s]|$)/gi, "", "Cut conversational 'for me'");
-        apply(/\b(in order to)\b/gi, "to", "Replaced 'in order to' → 'to'");
-        apply(/\b(make sure (?:that )?it is|make sure (?:that )?it sounds|make sure (?:that )?)\b/gi, "ensure ", "Tightened 'make sure'");
-        apply(/\b(really good|very good|super helpful|really great|try to avoid|any unnecessary)\b/gi, (m) => {
-          const lower = m.toLowerCase();
-          if (lower.includes("avoid")) return "avoid";
-          if (lower.includes("unnecessary")) return "";
-          return "strong";
-        }, "Trimmed filler modifiers");
-        apply(/\b(don't make it too long[—–\-,:\s]*maybe just)\b/gi, "limit to", "Merged length constraint");
-        apply(/\b(that we need to watch out for)\b/gi, "to watch", "Shortened relative clause");
-        apply(/\b(the most important)\b/gi, "key", "Condensed 'the most important'");
-        apply(/\b(specifically,\s*)/gi, "", "Cut 'specifically'");
-        apply(/\b(as soon as possible)\b/gi, "ASAP", "Abbreviated 'ASAP'");
-        apply(/\b(for example)\b/gi, "e.g.", "Abbreviated 'e.g.'");
+        apply(/([^.!?\n]*\S)[ \t]+for me(?=[.!]|[ \t]*$)/gim, (match, before) =>
+          /\b(?:what|how|why|whether|if|which|that|not|mean|means|best|right|good|better|work|works)\b|n't\b/i.test(before) ? match : before,
+          "Cut conversational 'for me'");
+        apply(/\bin order to\b/gi, matchCase("to"), "Replaced 'in order to' → 'to'");
+        apply(/\bmake sure(?: that)?(?=[ \t]+(?!(?:to|of|and|or)\b)[\w\uE000])/gi, matchCase("ensure"), "Tightened 'make sure'");
+        apply(/\b(?:really|very|super)[ \t]+(good|great|helpful)\b/gi, "$1", "Trimmed filler modifiers");
+        apply(/\btry to avoid\b/gi, matchCase("avoid"), "Trimmed filler modifiers");
+        apply(/\bany unnecessary\b/gi, "unnecessary", "Trimmed filler modifiers");
+        apply(/\bdon['’]t make it too long[—–\-,:\s]*maybe just\b/gi, matchCase("limit to"), "Merged length constraint");
+        apply(/\bthat we need to watch out for\b/gi, "to watch", "Shortened relative clause");
+        apply(/\bthe most important(?=[ \t]+(?!(?:to|for|and|or|of|in|is|was|that|when|if|but|because)\b)[a-z])/gi, matchCase("the key"), "Condensed 'the most important'");
+        applyAtStart("specifically,", "Cut 'specifically'");
+        apply(/\bas soon as possible\b/gi, "ASAP", "Abbreviated 'ASAP'");
+        apply(/\bfor example\b(?!\.)/gi, matchCase("e.g."), "Abbreviated 'e.g.'");
       }
 
       // Aggressive: dense shorthand & stripping articles in prose
       if (level === "aggressive") {
-        apply(/\b(with)\b/gi, "w/", "Shorthand 'w/'");
-        apply(/\b(without)\b/gi, "w/o", "Shorthand 'w/o'");
-        apply(/\b(because)\b/gi, "bc", "Shorthand 'bc'");
-        apply(/\b(and)\b/gi, "&", "Shorthand '&'");
-        apply(/\b(approximately|about|around)\b/gi, "~", "Shorthand '~'");
-        apply(/\b(bullet points)\b/gi, "bullets", "Condensed 'bullet points'");
-        apply(/\b(the|a|an)\s+/gi, "", "Dropped articles (a/an/the)");
+        // "a" stays in labels ("plan a", "A is faster") and amounts ("a few").
+        const notArticle = "(?!(?:few|little|lot|bit|couple|number|and|or|is|was|are|as|in|to|if|vs|has|than|then|with|because)\\b)";
+        const label = /\b(?:plan|option|vitamin|type|class|grade|team|group|part|section|step|variable|column|row|letter|case|item|point|version|model|appendix|exhibit|from)$/i;
+        apply(/\b(?:the|an)[ \t]+(?=[a-z0-9\uE000])/g, "", "Dropped articles (a/an/the)");
+        apply(new RegExp(`(\\S*)([ \\t]+)a[ \\t]+${notArticle}(?=[A-Za-z0-9\\uE000])`, "g"), (match, before, space) =>
+          label.test(before) ? match : before + space, "Dropped articles (a/an/the)");
+        apply(new RegExp(`(^[ \\t]*|[.!?][ \\t]+)(?:The|An|A)[ \\t]+${notArticle}([a-z])`, "gm"), (_, before, next) =>
+          before + next.toUpperCase(), "Dropped articles (a/an/the)");
+        apply(/(^|\s)with(?=\s)/gim, "$1w/", "Shorthand 'w/'");
+        apply(/(^|\s)without(?=\s)/gim, "$1w/o", "Shorthand 'w/o'");
+        apply(/(^|\s)because(?=\s)/gim, "$1bc", "Shorthand 'bc'");
+        apply(/(\s)and(?=\s)/gi, "$1&", "Shorthand '&'");
+        apply(/\b(?:approximately|about|around)[ \t]+(?=\d)/gi, "~", "Shorthand '~'");
+        apply(/\bbullet points\b/gi, "bullets", "Condensed 'bullet points'");
       }
 
-      // Clean up punctuation and line spacing
+      // Tidy blank space but keep paragraphs and indentation
       text = text
-        .replace(/[ \t]+([.,!?;:])/g, "$1")
-        .replace(/([.,!?;:])\s*\1+/g, "$1")
-        .replace(/[ \t]{2,}/g, " ")
+        .replace(/[ \t]+$/gm, "")
         .replace(/\n{3,}/g, "\n\n")
-        .split("\n")
-        .map((line) => line.trim())
-        .join("\n")
-        .trim();
-
-      // Capitalize first letter of output if it's a normal word
-      if (text.length > 0 && /^[a-z]/.test(text) && !text.startsWith("__PROTECTED_")) {
-        text = text.charAt(0).toUpperCase() + text.slice(1);
-      }
+        .replace(/^\s*\n/, "")
+        .trimEnd();
 
       text = restoreSegments(text, placeholders);
       return { text, rules: Array.from(rules) };
@@ -582,8 +603,7 @@
         copyStatus.textContent = "Copied to clipboard!";
       } catch {
         outputEl.select();
-        document.execCommand("copy");
-        copyStatus.textContent = "Copied!";
+        copyStatus.textContent = document.execCommand("copy") ? "Copied!" : "Copy failed. Select the text and copy it yourself.";
       }
       setTimeout(() => { copyStatus.textContent = "Ready to copy"; }, 1800);
     });

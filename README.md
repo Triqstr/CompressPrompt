@@ -1,5 +1,7 @@
 # Prompt Compressor
 
+> **Alpha:** This is an early version, so expect mistakes and changes. Keep a copy of your original prompt, and read the compressed version before you use it, because removing words can change the meaning. Take extra care in Aggressive mode.
+
 A lightweight, single-file web app that trims fluff and filler from AI prompts while keeping your core intent, fenced code blocks, and quoted text intact.
 
 ## Features
@@ -23,6 +25,25 @@ Download `index.html` and open it directly in any web browser.
 1. Upload `index.html` to the root of your repository.
 2. Go to **Settings** → **Pages**.
 3. Under **Source**, choose **Deploy from a branch**, select **main** and **/ (root)**, then click **Save**.
+
+## Project status
+
+**Alpha** means the app is at an early stage and has had very little real use. Its main features are in place, but it may still cut words that matter.
+
+Goals before 1.0:
+
+- Use it on a wide range of real prompts and fix any that change meaning.
+- Have other people try it and report what goes wrong.
+- Add a set of repeatable tests for the compression rules to this repository.
+- Check it in the main browsers, on both computers and phones.
+
+The app does not save your prompts. Closing or reloading the page clears them, so copy anything you want to keep into a file of your own.
+
+Please report bugs on the [Issues page](https://github.com/Triqstr/CompressPrompt/issues). Include the original prompt, the level you chose, and the result, but leave out anything private.
+
+## How this was made
+
+I am not a programmer by background. The code was written with the help of an AI assistant (Claude, by Anthropic), and I direct the design. So far, most of the testing has been done by the AI assistant. I have tried the app myself with one sample prompt, at the Standard and Aggressive levels. Bug reports and code reviews are welcome.
 
 ## License
 
